@@ -1,0 +1,241 @@
+🧰 Requirements:
+
+Burp Suite Community Edition (free version)
+
+Web browser (e.g., Chrome or Firefox)
+
+Demo site: use a test site such as
+👉 http://testphp.vulnweb.com
+
+⚙️ Step 1: Open Burp Suite
+
+Launch Burp Suite.
+
+Choose Temporary project → Use Burp defaults → Start Burp.
+
+🌐 Step 2: Set Up Browser Proxy
+
+Burp acts as a man-in-the-middle proxy, so we must direct browser traffic through it.
+
+Option 1 (Recommended for demo):
+
+Use Burp’s built-in browser:
+
+In Burp, go to Proxy → Intercept tab.
+
+Click Open Browser.
+(This opens a Burp-controlled Chromium browser that automatically uses the proxy.)
+
+🛰️ Step 3: Intercept a Request
+
+In the Burp browser, go to:
+
+http://testphp.vulnweb.com/
+
+
+In Burp → Proxy → Intercept, ensure Intercept is ON.
+
+Burp will now capture the HTTP request before it reaches the server.
+
+📄 Step 4: View Captured HTTP Headers
+
+You’ll see something like this in Burp:
+
+GET / HTTP/1.1
+Host: testphp.vulnweb.com
+User-Agent: Mozilla/5.0
+Accept: text/html,application/xhtml+xml
+Accept-Encoding: gzip, deflate
+Connection: keep-alive
+
+
+These are HTTP headers — they tell the server how to process your request.
+
+🔍 Step 5: Identify an Insecure Parameter
+
+Forward the request (click Forward) to load the site.
+
+Browse a page like:
+
+http://testphp.vulnweb.com/artists.php?artist=1
+
+
+Burp will capture a new request like:
+
+GET /artists.php?artist=1 HTTP/1.1
+
+
+The parameter artist=1 is a GET parameter.
+
+💡 Insecure Parameter Example:
+If a parameter like artist=1 can be modified to artist=' OR '1'='1, it may reveal SQL Injection vulnerability.
+
+🧠 Step 6: Identify and Report
+
+In your report or lab notebook, note:
+
+Item	Example
+Captured URL	http://testphp.vulnweb.com/artists.php?artist=1
+
+HTTP Method	GET
+Insecure Parameter	artist
+Risk	May be vulnerable to SQL Injection
+
+✅ Summary Steps
+
+Open Burp Suite → Temporary Project.
+
+Open Burp Browser.
+
+Visit http://testphp.vulnweb.com/.
+
+Intercept request → view HTTP headers.
+
+Find insecure parameter (e.g., artist=1).
+
+Stop intercept → analyze in HTTP history (Proxy → HTTP History).
+
+
+###DVWA
+
+
+Only perform this on your local DVWA instance or an authorized lab. Don’t test this against systems you don’t own or have permission to test.
+
+1) Setup & find the vulnerable page
+
+Start your DVWA environment (XAMPP / LAMP / Docker).
+
+Log in to DVWA (admin / password by default).
+
+In DVWA menu go to Vulnerabilities → Command Injection (or similar).
+
+Set DVWA Security level to Low to reproduce the classic vulnerable behavior.
+
+2) What the vulnerable code looks like (concept)
+
+DVWA’s vulnerable page typically takes a user input and directly appends it to a shell command, e.g.:
+
+// VULNERABLE (concept)
+$target = $_GET['ip'];            // user-controlled
+$cmd = "ping -c 1 " . $target;   // concatenated into shell command
+$output = shell_exec($cmd);
+echo "<pre>$output</pre>";
+
+
+Because $target comes directly from the user, an attacker can supply 8.8.8.8; ls (or similar) and run extra commands.
+
+3) Demo: how to trigger (benign)
+
+On the DVWA Command Injection page, there is usually a text box like IP / Host.
+
+Enter a benign test that demonstrates additional command execution, e.g.:
+
+127.0.0.1; whoami — (this appends whoami to the ping command)
+
+or 127.0.0.1 && ls
+
+Submit. If vulnerable you’ll see the output of the second command (e.g., user name from whoami or file listing).
+
+What you saw: the server executed both the intended ping and your appended command — that’s OS command injection.
+
+4) Inspect captured HTTP input & headers
+
+In your browser devtools or Burp Proxy capture the request: note the parameter name (e.g., ip) and its value.
+
+Example captured query: GET /vulnerabilities/exec/?ip=127.0.0.1;whoami HTTP/1.1
+
+Record the insecure parameter: ip (user input used directly in shell invocation).
+
+5) Fixes / Mitigations — practical code examples
+Prefer: avoid shell calls entirely
+
+If you can perform the action without shelling out, do that. e.g., use native PHP network functions rather than exec()/shell_exec().
+
+If you must call the shell — strong sanitization + escaping
+
+Validate with a whitelist (best). Only accept allowed characters or specific formats (e.g., IPv4/IPv6 or hostname pattern).
+
+Escape shell arguments with escapeshellarg() (or escapeshellcmd() carefully).
+
+Use filter_input()/filter_var() for basic sanitization/validation.
+
+Example: fix for an IP-only field
+// SAFE — validate as IP first
+$raw = filter_input(INPUT_GET, 'ip', FILTER_SANITIZE_STRING);
+if (filter_var($raw, FILTER_VALIDATE_IP)) {
+    // escape as extra precaution
+    $safe = escapeshellarg($raw);
+    $cmd = "ping -c 1 " . $safe;
+    $output = shell_exec($cmd);
+    echo "<pre>$output</pre>";
+} else {
+    echo "Invalid IP address.";
+}
+
+Example: hostname whitelist via regex
+$raw = filter_input(INPUT_GET, 'host', FILTER_SANITIZE_STRING);
+// allow only letters, numbers, hyphen, dot (and limit length)
+if (preg_match('/^[A-Za-z0-9\.-]{1,253}$/', $raw)) {
+    $safe = escapeshellarg($raw);
+    $cmd = "ping -c 1 " . $safe;
+    $output = shell_exec($cmd);
+    echo "<pre>$output</pre>";
+} else {
+    echo "Invalid hostname.";
+}
+
+
+Notes:
+
+escapeshellarg() wraps and escapes the argument so injected separators like ; cannot break out.
+
+Whitelist (allow-list) is much safer than trying to blacklist bad characters.
+
+If expecting an IP, use FILTER_VALIDATE_IP rather than generic sanitization.
+
+6) Additional hardening (server / PHP-level)
+
+Disable dangerous PHP functions if not needed: shell_exec, exec, system, passthru (in php.ini disable_functions=).
+
+Run the web application with minimal privileges (unprivileged user).
+
+Use application-level rate limiting, logging and monitoring for suspicious inputs.
+
+Set DVWA Security to High to verify mitigations.
+
+7) Test your mitigation
+
+Re-run the same input you used to demonstrate injection (e.g., 127.0.0.1; whoami).
+
+Confirm the extra command output is not shown.
+
+Try valid expected input (e.g., 127.0.0.1) to ensure functionality still works.
+
+8) Lab report / notes format (copy-paste)
+Lab: DVWA — OS Command Injection
+
+1. Target page: /vulnerabilities/exec/
+2. Captured parameter: ip
+3. Vulnerable behavior: user-supplied ip is concatenated into shell command and executed.
+4. Proof of concept input: 127.0.0.1; whoami
+   - Result: output of `whoami` displayed (command injection confirmed)
+5. Mitigation implemented:
+   - Validation: used filter_var($ip, FILTER_VALIDATE_IP)
+   - Escaping: used escapeshellarg()
+   - (Optional) Disabled shell functions in php.ini
+6. Post-fix test: injected payload no longer executes; only valid IPs are allowed.
+
+Quick checklist
+
+ Run DVWA locally (authorized lab).
+
+ Reproduce vuln in Low security.
+
+ Capture request and record insecure parameter (ip / host).
+
+ Demonstrate benign injection and show output.
+
+ Implement whitelist validation + escapeshellarg() (or avoid shell).
+
+ Re-test and document results.
+

@@ -1,0 +1,62 @@
+🧩 Step 1: Go to GitHub Settings
+
+Log in to your GitHub account
+.
+
+Click on your profile picture → Settings.
+
+⚙️ Step 2: Access Developer Settings
+
+In the left sidebar, scroll down and click Developer settings.
+
+Click Personal access tokens → Tokens (classic) or Fine-grained tokens (recommended for new users).
+
+🔑 Step 3: Generate a New Token
+
+Click Generate new token (choose classic if asked).
+
+Give your token a name (e.g., My GitHub Token).
+
+Set an expiration (e.g., 30 or 90 days).
+
+Select the required scopes (permissions) — for general use like pushing code:
+
+✅ repo (for repository access)
+
+✅ workflow (optional, if using GitHub Actions)
+
+Click Generate token at the bottom.
+
+⚠️ Important: Copy the token immediately — you won’t see it again!
+
+💻 Step 4: Use the Token in Git Commands
+
+Next time you push or clone a repo via HTTPS:
+
+In your terminal, run:
+
+git clone https://github.com/username/repo-name.git
+
+
+When asked for credentials:
+
+Username: your GitHub username
+
+Password: paste your personal access token (instead of your password)
+
+🔒 Step 5: Save Token in Git Credential Manager (Optional)
+
+To avoid typing it every time:
+
+git config --global credential.helper store
+
+
+Then enter your credentials once — Git will remember them securely.
+
+✅ Example:
+
+git remote set-url origin https://github.com/username/repo-name.git
+git push origin main
+
+
+(When prompted, use the token as your password.)
